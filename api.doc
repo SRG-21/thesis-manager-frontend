@@ -1,0 +1,944 @@
+# Thesis Management System — API Documentation
+
+**Base URL:** `http://localhost:3000/api`
+
+---
+
+## Health Check
+
+### `GET /api/health`
+**Auth:** None
+
+**Response `200`:**
+```json
+{ "status": "ok", "timestamp": "2026-05-22T10:00:00.000Z" }
+```
+
+---
+
+## Auth (`/api/auth`)
+
+### `POST /auth/register`
+**Auth:** None | **Rate Limit:** 3/min
+
+**Request Body:**
+```json
+{
+  "email": "doctor@hospital.com",
+  "password": "securePass123",
+  "name": "Dr. John Smith",
+  "institutionName": "City Hospital",
+  "department": "Cardiology",        // optional
+  "specialization": "Interventional" // optional
+}
+```
+
+**Response `201`:**
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "refreshToken": "eyJhbGciOiJIUzI1NiIs...",
+  "user": {
+    "id": "664a1b2c3d4e5f6a7b8c9d0e",
+    "email": "doctor@hospital.com",
+    "name": "Dr. John Smith",
+    "role": "admin",
+    "tenantId": "664a1b2c3d4e5f6a7b8c9d0f"
+  }
+}
+```
+
+**Error `409`:**
+```json
+{ "error": { "message": "Email already registered", "code": "CONFLICT" } }
+```
+
+---
+
+### `POST /auth/login`
+**Auth:** None | **Rate Limit:** 5/min
+
+**Request Body:**
+```json
+{
+  "email": "doctor@hospital.com",
+  "password": "securePass123"
+}
+```
+
+**Response `200`:**
+```json
+{
+  "accessToken": "eyJ...",
+  "refreshToken": "eyJ...",
+  "user": {
+    "id": "664a...",
+    "email": "doctor@hospital.com",
+    "name": "Dr. John Smith",
+    "role": "admin",
+    "tenantId": "664a..."
+  }
+}
+```
+
+**Error `401`:**
+```json
+{ "error": { "message": "Invalid credentials", "code": "UNAUTHORIZED" } }
+```
+
+---
+
+### `POST /auth/refresh`
+**Auth:** None
+
+**Request Body:**
+```json
+{ "refreshToken": "eyJ..." }
+```
+
+**Response `200`:**
+```json
+{ "accessToken": "eyJ...", "refreshToken": "eyJ..." }
+```
+
+---
+
+### `POST /auth/logout`
+**Auth:** Bearer Token
+
+**Response `200`:**
+```json
+{ "message": "Logged out" }
+```
+
+---
+
+### `GET /auth/me`
+**Auth:** Bearer Token
+
+**Response `200`:**
+```json
+{
+  "_id": "664a...",
+  "tenantId": "664a...",
+  "email": "doctor@hospital.com",
+  "name": "Dr. John Smith",
+  "role": "admin",
+  "department": "Cardiology",
+  "specialization": "Interventional",
+  "isActive": true,
+  "lastLogin": "2026-05-22T09:00:00.000Z",
+  "createdAt": "2026-05-01T10:00:00.000Z"
+}
+```
+
+---
+
+## Theses (`/api/theses`)
+
+### `GET /theses`
+**Auth:** Bearer Token | **Roles:** All
+
+**Query Parameters:**
+| Param | Type | Description |
+|-------|------|-------------|
+| `status` | string | Filter: `draft`, `active`, `completed`, `archived` |
+| `search` | string | Search by title (case-insensitive) |
+| `page` | number | Page number (default: 1) |
+| `limit` | number | Items per page (default: 20, max: 100) |
+
+**Response `200`:**
+```json
+{
+  "data": [
+    {
+      "_id": "664a...",
+      "tenantId": "664a...",
+      "title": "Effect of Drug X on HbA1c",
+      "studyType": "rct",
+      "status": "active",
+      "sampleSizeTarget": 50,
+      "startDate": "2026-01-01T00:00:00.000Z",
+      "department": "Endocrinology",
+      "guideName": "Prof. Smith",
+      "createdBy": { "_id": "664a...", "name": "Dr. John", "email": "john@hospital.com" },
+      "collaborators": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-05-20T00:00:00.000Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 5,
+    "pages": 1
+  }
+}
+```
+
+---
+
+### `POST /theses`
+**Auth:** Bearer Token | **Roles:** `admin`, `doctor`
+
+**Request Body:**
+```json
+{
+  "title": "Effect of Drug X on HbA1c",
+  "objectives": "To evaluate efficacy...",
+  "hypothesis": "Drug X reduces HbA1c by 1%",
+  "studyType": "rct",
+  "sampleSizeTarget": 50,
+  "startDate": "2026-01-01",
+  "endDate": "2026-12-31",
+  "department": "Endocrinology",
+  "guideName": "Prof. Smith",
+  "ethicsApprovalNo": "EC/2026/001"
+}
+```
+
+**Response `201`:**
+```json
+{
+  "_id": "664a...",
+  "tenantId": "664a...",
+  "title": "Effect of Drug X on HbA1c",
+  "status": "draft",
+  "createdBy": "664a...",
+  "collaborators": [],
+  "createdAt": "2026-05-22T10:00:00.000Z",
+  "updatedAt": "2026-05-22T10:00:00.000Z"
+}
+```
+
+---
+
+### `GET /theses/:id`
+**Auth:** Bearer Token | **Roles:** Owner / Collaborator / Admin
+
+**Response `200`:**
+```json
+{
+  "_id": "664a...",
+  "title": "Effect of Drug X on HbA1c",
+  "objectives": "...",
+  "hypothesis": "...",
+  "studyType": "rct",
+  "status": "active",
+  "sampleSizeTarget": 50,
+  "startDate": "2026-01-01T00:00:00.000Z",
+  "endDate": "2026-12-31T00:00:00.000Z",
+  "department": "Endocrinology",
+  "guideName": "Prof. Smith",
+  "ethicsApprovalNo": "EC/2026/001",
+  "createdBy": { "_id": "664a...", "name": "Dr. John", "email": "john@hospital.com" },
+  "collaborators": [
+    { "_id": "664b...", "name": "Dr. Jane", "email": "jane@hospital.com" }
+  ],
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-05-20T00:00:00.000Z"
+}
+```
+
+---
+
+### `PUT /theses/:id`
+**Auth:** Bearer Token | **Roles:** Owner / Admin
+
+**Request Body:** (partial update)
+```json
+{
+  "title": "Updated Title",
+  "status": "active",
+  "sampleSizeTarget": 60
+}
+```
+
+**Response `200`:** Updated thesis object.
+
+---
+
+### `POST /theses/:id/collaborators`
+**Auth:** Bearer Token | **Roles:** Owner / Admin
+
+**Request Body:**
+```json
+{ "email": "collaborator@hospital.com" }
+```
+
+**Response `200`:** Updated thesis object with new collaborator added.
+
+**Error `404`:**
+```json
+{ "error": { "message": "User with that email not found", "code": "NOT_FOUND" } }
+```
+
+---
+
+### `GET /theses/:id/proforma`
+**Auth:** Bearer Token | **Roles:** Owner / Collaborator / Admin
+
+**Response `200`:**
+```json
+{
+  "_id": "664a...",
+  "thesisId": "664a...",
+  "demographics": [
+    { "fieldName": "Age", "fieldType": "number", "required": true },
+    { "fieldName": "Gender", "fieldType": "dropdown", "options": ["Male", "Female", "Other"], "required": true }
+  ],
+  "inclusionCriteria": ["Age > 18", "Diagnosed with Type 2 DM"],
+  "exclusionCriteria": ["Pregnancy", "Renal failure"],
+  "parameters": [
+    { "name": "HbA1c", "unit": "%", "normalMin": 4, "normalMax": 5.6, "frequency": "monthly", "category": "primary", "order": 1 },
+    { "name": "FBS", "unit": "mg/dL", "normalMin": 70, "normalMax": 100, "frequency": "every_visit", "category": "secondary", "order": 2 }
+  ],
+  "timepoints": [
+    { "label": "Baseline", "daysFromEnrollment": 0, "parameterIndices": [0, 1] },
+    { "label": "1 Month", "daysFromEnrollment": 30, "parameterIndices": [0, 1] }
+  ],
+  "investigations": [
+    { "name": "CBC", "timepointIndices": [0, 1] }
+  ],
+  "isDraft": true,
+  "finalizedAt": null,
+  "createdAt": "2026-05-01T00:00:00.000Z"
+}
+```
+
+**Response `200` (no proforma yet):** `null`
+
+---
+
+### `PUT /theses/:id/proforma`
+**Auth:** Bearer Token | **Roles:** Owner / Admin
+
+**Query Parameters:**
+| Param | Type | Description |
+|-------|------|-------------|
+| `force` | boolean | Set `true` to override finalized proforma with patients |
+
+**Request Body:**
+```json
+{
+  "demographics": [
+    { "fieldName": "Age", "fieldType": "number", "required": true },
+    { "fieldName": "Gender", "fieldType": "dropdown", "options": ["Male", "Female"], "required": true }
+  ],
+  "inclusionCriteria": ["Age > 18"],
+  "exclusionCriteria": ["Pregnancy"],
+  "parameters": [
+    { "name": "HbA1c", "unit": "%", "normalMin": 4, "normalMax": 5.6, "frequency": "monthly", "category": "primary", "order": 1 }
+  ],
+  "timepoints": [
+    { "label": "Baseline", "daysFromEnrollment": 0, "parameterIndices": [0] }
+  ],
+  "investigations": [],
+  "isDraft": false
+}
+```
+
+**Response `200`:** Updated proforma object.
+
+**Error `409`:** (finalized + patients exist, no `?force=true`)
+```json
+{ "error": { "message": "Proforma already finalized with enrolled patients. Use ?force=true to proceed.", "code": "CONFLICT" } }
+```
+
+---
+
+## Patients (`/api/patients`)
+
+### `GET /patients/thesis/:thesisId`
+**Auth:** Bearer Token
+
+**Query Parameters:**
+| Param | Type | Description |
+|-------|------|-------------|
+| `search` | string | Search by studyCode |
+| `status` | string | `active`, `completed`, `withdrawn` |
+| `page` | number | Page number |
+| `limit` | number | Items per page |
+
+**Response `200`:**
+```json
+{
+  "data": [
+    {
+      "_id": "664a...",
+      "studyCode": "P001",
+      "demographics": { "Age": 45, "Gender": "Male" },
+      "enrollmentDate": "2026-03-01T00:00:00.000Z",
+      "status": "active",
+      "inclusionCriteria": { "Age > 18": true, "Type 2 DM": true }
+    }
+  ],
+  "pagination": { "page": 1, "limit": 20, "total": 12, "pages": 1 }
+}
+```
+
+---
+
+### `POST /patients/thesis/:thesisId`
+**Auth:** Bearer Token | **Roles:** Owner / Admin
+
+**Request Body:**
+```json
+{
+  "demographics": { "Age": 45, "Gender": "Male", "BMI": 28.5 },
+  "inclusionCriteria": { "Age > 18": true, "Type 2 DM": true },
+  "enrollmentDate": "2026-03-01"
+}
+```
+
+**Response `201`:**
+```json
+{
+  "_id": "664a...",
+  "studyCode": "P001",
+  "thesisId": "664a...",
+  "demographics": { "Age": 45, "Gender": "Male", "BMI": 28.5 },
+  "enrollmentDate": "2026-03-01T00:00:00.000Z",
+  "status": "active",
+  "inclusionCriteria": { "Age > 18": true, "Type 2 DM": true },
+  "createdAt": "2026-05-22T10:00:00.000Z"
+}
+```
+
+**Error `400`:**
+```json
+{ "error": { "message": "Not all inclusion criteria are met", "code": "VALIDATION_ERROR" } }
+```
+
+---
+
+### `GET /patients/:id`
+**Auth:** Bearer Token
+
+**Response `200`:** Full patient object.
+
+---
+
+### `PUT /patients/:id`
+**Auth:** Bearer Token
+
+**Request Body:**
+```json
+{
+  "demographics": { "Age": 46 },
+  "status": "withdrawn",
+  "withdrawalReason": "Patient consent withdrawn"
+}
+```
+
+**Response `200`:** Updated patient object.
+
+---
+
+### `GET /patients/:id/timeline`
+**Auth:** Bearer Token
+
+**Response `200`:**
+```json
+[
+  {
+    "type": "parameter_entry",
+    "date": "2026-03-01T00:00:00.000Z",
+    "data": { "_id": "...", "parameterId": { "name": "HbA1c", "unit": "%" }, "value": 8.2 }
+  },
+  {
+    "type": "form_link",
+    "date": "2026-03-15T00:00:00.000Z",
+    "data": { "_id": "...", "formTemplateId": { "title": "1 Month Follow-up" }, "status": "completed" }
+  }
+]
+```
+
+---
+
+## Parameters (`/api/parameters`)
+
+### `GET /parameters/thesis/:thesisId`
+**Auth:** Bearer Token
+
+**Response `200`:**
+```json
+[
+  { "_id": "664a...", "name": "HbA1c", "unit": "%", "normalMin": 4, "normalMax": 5.6, "category": "primary", "order": 1 },
+  { "_id": "664b...", "name": "FBS", "unit": "mg/dL", "normalMin": 70, "normalMax": 100, "category": "secondary", "order": 2 }
+]
+```
+
+---
+
+### `POST /parameters/thesis/:thesisId`
+**Auth:** Bearer Token
+
+**Request Body:**
+```json
+{
+  "name": "Creatinine",
+  "unit": "mg/dL",
+  "normalMin": 0.7,
+  "normalMax": 1.3,
+  "category": "safety",
+  "order": 3
+}
+```
+
+**Response `201`:** Created parameter definition object.
+
+---
+
+### `POST /parameters/patient/:patientId`
+**Auth:** Bearer Token
+
+**Request Body:**
+```json
+{
+  "entries": [
+    { "parameterId": "664a...", "value": 8.2, "recordedDate": "2026-03-01" },
+    { "parameterId": "664b...", "value": 145, "recordedDate": "2026-03-01" }
+  ]
+}
+```
+
+**Response `201`:**
+```json
+[
+  { "_id": "...", "parameterId": "664a...", "value": 8.2, "recordedDate": "2026-03-01T00:00:00.000Z", "source": "manual" },
+  { "_id": "...", "parameterId": "664b...", "value": 145, "recordedDate": "2026-03-01T00:00:00.000Z", "source": "manual" }
+]
+```
+
+---
+
+### `GET /parameters/patient/:patientId`
+**Auth:** Bearer Token
+
+**Response `200`:** (Comparative table format)
+```json
+{
+  "parameters": [
+    { "id": "664a...", "name": "HbA1c", "unit": "%", "normalMin": 4, "normalMax": 5.6 },
+    { "id": "664b...", "name": "FBS", "unit": "mg/dL", "normalMin": 70, "normalMax": 100 }
+  ],
+  "dates": ["2026-03-01", "2026-04-01", "2026-05-01"],
+  "entries": {
+    "664a...": {
+      "2026-03-01": { "value": 8.2, "trend": null },
+      "2026-04-01": { "value": 7.6, "trend": "down" },
+      "2026-05-01": { "value": 7.1, "trend": "down" }
+    },
+    "664b...": {
+      "2026-03-01": { "value": 145, "trend": null },
+      "2026-04-01": { "value": 130, "trend": "down" },
+      "2026-05-01": { "value": 118, "trend": "down" }
+    }
+  }
+}
+```
+
+---
+
+### `GET /parameters/patient/:patientId/chart`
+**Auth:** Bearer Token
+
+**Query Parameters:**
+| Param | Type | Description |
+|-------|------|-------------|
+| `parameterIds` | string | Comma-separated parameter IDs |
+
+**Response `200`:**
+```json
+[
+  { "date": "2026-03-01", "values": { "664a...": 8.2, "664b...": 145 } },
+  { "date": "2026-04-01", "values": { "664a...": 7.6, "664b...": 130 } },
+  { "date": "2026-05-01", "values": { "664a...": 7.1, "664b...": 118 } }
+]
+```
+
+---
+
+## Forms (`/api/forms`)
+
+### `GET /forms/thesis/:thesisId`
+**Auth:** Bearer Token
+
+**Response `200`:**
+```json
+[
+  {
+    "_id": "664a...",
+    "title": "Baseline Assessment",
+    "fields": [
+      { "id": "f1-uuid", "type": "number", "label": "HbA1c", "required": true },
+      { "id": "f2-uuid", "type": "dropdown", "label": "Symptom Severity", "options": ["Mild", "Moderate", "Severe"] }
+    ],
+    "schedule": [{ "label": "Baseline", "daysFromEnrollment": 0 }],
+    "createdBy": "664a...",
+    "createdAt": "2026-05-01T00:00:00.000Z"
+  }
+]
+```
+
+---
+
+### `POST /forms/thesis/:thesisId`
+**Auth:** Bearer Token
+
+**Request Body:**
+```json
+{
+  "title": "Follow-up Form",
+  "fields": [
+    { "id": "uuid-1", "type": "number", "label": "HbA1c", "required": true },
+    { "id": "uuid-2", "type": "scale", "label": "Pain Score", "min": 0, "max": 10, "required": true },
+    { "id": "uuid-3", "type": "dropdown", "label": "Side Effects", "options": ["None", "Nausea", "Headache"], "required": false }
+  ],
+  "schedule": [
+    { "label": "1 Month", "daysFromEnrollment": 30 }
+  ]
+}
+```
+
+**Response `201`:** Created form template object.
+
+---
+
+### `PUT /forms/:id`
+**Auth:** Bearer Token
+
+**Request Body:** Same as create (full replacement of fields).
+
+**Response `200`:** Updated template object.
+
+**Error `500`:**
+```json
+{ "error": { "message": "Cannot update template with existing responses", "code": "INTERNAL_ERROR" } }
+```
+
+---
+
+### `POST /forms/:id/send-link`
+**Auth:** Bearer Token
+
+**Request Body:**
+```json
+{
+  "patientId": "664a...",
+  "timepoint": "1 Month",
+  "expiresInDays": 7
+}
+```
+
+**Response `201`:**
+```json
+{
+  "_id": "664a...",
+  "formTemplateId": "664a...",
+  "patientId": "664a...",
+  "token": "a3f8c9d2e1b0...64chars...",
+  "expiresAt": "2026-05-29T10:00:00.000Z",
+  "timepoint": "1 Month",
+  "status": "pending",
+  "sentAt": "2026-05-22T10:00:00.000Z"
+}
+```
+
+---
+
+### `GET /forms/patient/:patientId/form-links`
+**Auth:** Bearer Token
+
+**Response `200`:**
+```json
+[
+  {
+    "_id": "664a...",
+    "formTemplateId": { "_id": "664a...", "title": "Baseline Assessment" },
+    "token": "a3f8...",
+    "expiresAt": "2026-06-01T00:00:00.000Z",
+    "timepoint": "Baseline",
+    "status": "completed",
+    "completedAt": "2026-05-15T10:00:00.000Z"
+  }
+]
+```
+
+---
+
+## Public Forms (`/api/f`) — NO AUTH
+
+### `GET /f/:token`
+
+**Response `200`:**
+```json
+{
+  "formTemplate": {
+    "_id": "664a...",
+    "title": "1 Month Follow-up",
+    "fields": [
+      { "id": "uuid-1", "type": "number", "label": "HbA1c", "required": true }
+    ]
+  },
+  "patient": { "_id": "664a...", "studyCode": "P001" },
+  "timepoint": "1 Month"
+}
+```
+
+**Error `404`:**
+```json
+{ "error": { "message": "Form link not found", "code": "NOT_FOUND" } }
+```
+
+**Error `410`:**
+```json
+{ "error": { "message": "Form link has expired", "code": "GONE" } }
+```
+
+---
+
+### `POST /f/:token/submit`
+
+**Request Body:**
+```json
+{
+  "data": {
+    "uuid-1": 7.2,
+    "uuid-2": 3,
+    "uuid-3": "Nausea"
+  }
+}
+```
+
+**Response `201`:**
+```json
+{
+  "_id": "664a...",
+  "formTemplateId": "664a...",
+  "patientId": "664a...",
+  "thesisId": "664a...",
+  "timepoint": "1 Month",
+  "data": { "uuid-1": 7.2, "uuid-2": 3, "uuid-3": "Nausea" },
+  "submittedAt": "2026-05-22T10:00:00.000Z"
+}
+```
+
+---
+
+## Files (`/api/files`)
+
+### `POST /files/patient/:patientId`
+**Auth:** Bearer Token | **Content-Type:** `multipart/form-data`
+
+**Form Data:**
+| Field | Type | Description |
+|-------|------|-------------|
+| `file` | File | PDF, PNG, JPG only. Max 10MB |
+| `category` | string | `lab_report`, `scan`, `consent`, `other` |
+| `visitDate` | string | ISO date (optional) |
+
+**Response `201`:**
+```json
+{
+  "_id": "664a...",
+  "name": "blood_report.pdf",
+  "url": "https://res.cloudinary.com/...",
+  "publicId": "thesis-manager/...",
+  "category": "lab_report",
+  "mimeType": "application/pdf",
+  "size": 245000,
+  "visitDate": "2026-03-01T00:00:00.000Z",
+  "uploadedBy": "664a...",
+  "uploadedAt": "2026-05-22T10:00:00.000Z"
+}
+```
+
+---
+
+### `GET /files/patient/:patientId`
+**Auth:** Bearer Token
+
+**Query Parameters:**
+| Param | Type | Description |
+|-------|------|-------------|
+| `category` | string | Filter by category |
+
+**Response `200`:**
+```json
+[
+  {
+    "_id": "664a...",
+    "name": "blood_report.pdf",
+    "url": "https://res.cloudinary.com/...",
+    "category": "lab_report",
+    "mimeType": "application/pdf",
+    "size": 245000,
+    "visitDate": "2026-03-01T00:00:00.000Z",
+    "uploadedAt": "2026-05-22T10:00:00.000Z"
+  }
+]
+```
+
+---
+
+### `DELETE /files/:id`
+**Auth:** Bearer Token
+
+**Response `200`:**
+```json
+{ "message": "File deleted" }
+```
+
+---
+
+## Dashboard (`/api/dashboard`)
+
+### `GET /dashboard`
+**Auth:** Bearer Token
+
+**Response `200`:**
+```json
+{
+  "totalTheses": 5,
+  "activeStudies": 3,
+  "totalPatients": 48,
+  "pendingFollowUps": 12,
+  "recentActivity": [
+    { "_id": "664a...", "title": "Drug X Study", "status": "active", "updatedAt": "2026-05-22T00:00:00.000Z" }
+  ]
+}
+```
+
+---
+
+### `GET /dashboard/thesis/:thesisId/stats`
+**Auth:** Bearer Token
+
+**Response `200`:**
+```json
+{
+  "enrolled": 32,
+  "sampleSizeTarget": 50,
+  "completionRate": 64,
+  "parameterStats": [
+    {
+      "parameterId": "664a...",
+      "name": "HbA1c",
+      "unit": "%",
+      "n": 96,
+      "mean": 7.45,
+      "sd": 1.23,
+      "min": 5.2,
+      "max": 11.8
+    }
+  ]
+}
+```
+
+---
+
+## Notifications (`/api/notifications`)
+
+### `GET /notifications`
+**Auth:** Bearer Token
+
+**Query Parameters:**
+| Param | Type | Description |
+|-------|------|-------------|
+| `unreadOnly` | string | `"true"` to filter unread only |
+| `page` | number | Page number |
+| `limit` | number | Items per page |
+
+**Response `200`:**
+```json
+{
+  "data": [
+    {
+      "_id": "664a...",
+      "type": "form_completed",
+      "title": "Form Submitted",
+      "message": "A form response has been submitted for timepoint \"1 Month\"",
+      "read": false,
+      "actionUrl": "/patients/664a...",
+      "createdAt": "2026-05-22T10:00:00.000Z"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 20, "total": 3, "pages": 1 }
+}
+```
+
+---
+
+### `PATCH /notifications/:id/read`
+**Auth:** Bearer Token
+
+**Response `200`:**
+```json
+{
+  "_id": "664a...",
+  "type": "form_completed",
+  "title": "Form Submitted",
+  "read": true
+}
+```
+
+---
+
+## Admin (`/api/admin`) — Super Admin Only
+
+### `DELETE /admin/theses/:id`
+**Auth:** Bearer Token | **Roles:** `super_admin`
+
+**Response `200`:**
+```json
+{ "message": "Thesis and all associated data deleted" }
+```
+
+**Error `403`:**
+```json
+{ "error": { "message": "Insufficient permissions", "code": "FORBIDDEN" } }
+```
+
+**Error `404`:**
+```json
+{ "error": { "message": "Thesis not found", "code": "NOT_FOUND" } }
+```
+
+---
+
+## Common Error Responses
+
+All errors follow this format:
+```json
+{
+  "error": {
+    "message": "Human-readable message",
+    "code": "ERROR_CODE",
+    "details": {}  // optional, present on validation errors
+  }
+}
+```
+
+| HTTP Status | Code | Description |
+|-------------|------|-------------|
+| 400 | `VALIDATION_ERROR` | Request body validation failed |
+| 401 | `UNAUTHORIZED` | Missing/invalid token or credentials |
+| 403 | `FORBIDDEN` | Insufficient role permissions |
+| 404 | `NOT_FOUND` | Resource not found |
+| 409 | `CONFLICT` | Duplicate or conflicting state |
+| 410 | `GONE` | Resource expired/no longer available |
+| 429 | `RATE_LIMITED` | Too many requests |
+| 500 | `INTERNAL_ERROR` | Unexpected server error |
+
+---
+
+## Authentication
+
+All protected endpoints require:
+```
+Authorization: Bearer <accessToken>
+```
+
+Access tokens expire in **1 hour**. Use `POST /auth/refresh` with a valid refresh token to obtain a new access token.
